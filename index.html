@@ -214,7 +214,7 @@ function download(name,text){
 }
 
 /* ---------- UI ---------- */
-let db=null,results=[],flip=false;const size=9; // outlet per link Maps: otomatis terbanyak
+let db=null,results=[],flip=false;const size=10; // outlet per link Maps: otomatis terbanyak
 try{flip=localStorage.getItem('rps_flip')==='1'}catch(e){}
 function say(t,cls){$('msg').className=cls||'';$('msg').textContent=t}
 function saveDb(){try{localStorage.setItem('rps_db',JSON.stringify(db))}catch(e){say('Data terlalu besar untuk disimpan di browser; import ulang jika halaman ditutup.','error')}}
