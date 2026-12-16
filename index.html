@@ -30,6 +30,7 @@ button:disabled{opacity:.5;cursor:default}
 .stats div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}
 .stats b{display:block;font-size:20px}
 progress{width:100%;accent-color:var(--green)}
+#sales{display:block;width:100%;min-height:42px;margin-top:4px;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:16px;background:#fff;color:var(--navy)}
 details{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0}
 summary{cursor:pointer;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .badge{padding:2px 8px;border-radius:99px;background:#dcfce7;color:#166534;font-size:12px;font-weight:600}
@@ -52,6 +53,7 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-
 <div id="tabRute">
 <div id="gen" class="card" hidden>
   <label>Tanggal kunjungan<input type="date" id="date"></label>
+  <label style="margin-top:8px">Salesman<select id="sales"></select></label>
   <div class="banner" id="banner"></div>
   <details style="border:0;padding:8px 0 0;margin:0">
     <summary style="font-weight:400;font-size:13px">Opsi</summary>
@@ -212,7 +214,7 @@ function download(name,text){
 }
 
 /* ---------- UI ---------- */
-let db=null,results=[],flip=false,size=4;
+let db=null,results=[],flip=false;const size=9; // outlet per link Maps: otomatis terbanyak
 try{flip=localStorage.getItem('rps_flip')==='1'}catch(e){}
 function say(t,cls){$('msg').className=cls||'';$('msg').textContent=t}
 function saveDb(){try{localStorage.setItem('rps_db',JSON.stringify(db))}catch(e){say('Data terlalu besar untuk disimpan di browser; import ulang jika halaman ditutup.','error')}}
@@ -222,8 +224,18 @@ function showBanner(){
   $('banner').innerHTML=DAYS[d]+' · '+cy+'<small>Siklus otomatis (minggu ini GENAP, bergantian tiap minggu). Salah? <a id="flip">Tukar GANJIL/GENAP</a></small>';
   $('flip').onclick=()=>{flip=!flip;try{localStorage.setItem('rps_flip',flip?'1':'0')}catch(e){}showBanner()};
 }
+function goLabel(){const v=$('sales').value;$('go').textContent=v?'Generate Rute '+v:'Generate Semua Rute'}
+function fillSales(){
+  const cur=$('sales').value;
+  const names=[...new Set(db.outlets.map(o=>o.sales))].sort((a,b)=>a.localeCompare(b));
+  $('sales').innerHTML='<option value="">Semua salesman</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if(names.includes(cur))$('sales').value=cur;
+  goLabel();
+}
+$('sales').onchange=()=>{goLabel();$('out').innerHTML='';results=[]};
 function showDb(){
   if(!db)return;
+  fillSales();
   $('gen').hidden=false;$('tabs').hidden=false;if(!$('dash').hidden)dash();
   if(!$('date').value)$('date').value=todayJkt();
   showBanner();
@@ -240,11 +252,11 @@ $('file').onchange=async e=>{
   }catch(err){say('Gagal import: '+err.message,'error')}
 };
 $('go').onclick=async()=>{
-  const iso=$('date').value,d=dayIdx(iso),cy=cycleOf(iso,flip),inc=$('vac').checked,road=$('osrm').checked;
+  const iso=$('date').value,d=dayIdx(iso),cy=cycleOf(iso,flip),inc=$('vac').checked,road=$('osrm').checked,only=$('sales').value;
   const g=new Map();
   for(const o of db.outlets){
     if(!o.days.includes(d)||!o.cycles.includes(cy))continue;
-    if(!inc&&SKIP.includes(o.sales))continue;
+    if(only){if(o.sales!==only)continue}else if(!inc&&SKIP.includes(o.sales))continue;
     if(!g.has(o.sales))g.set(o.sales,[]);g.get(o.sales).push(o);
   }
   const jobs=[...g].sort((a,b)=>a[0].localeCompare(b[0]));
@@ -266,10 +278,8 @@ $('go').onclick=async()=>{
 function render(day,cy){
   const tot=results.reduce((s,r)=>s+r.stops.length,0),km=results.reduce((s,r)=>s+r.total,0)/1e3;
   let h=`<div class="stats"><div><small>Salesman</small><b>${results.length}</b></div><div><small>Outlet</small><b>${tot}</b></div><div><small>Total jarak</small><b>${km.toFixed(1)} km</b></div></div>
-  <div class="row"><label style="flex:1;min-width:160px">Outlet per link Maps<select id="size" style="display:block;width:100%;min-height:42px;margin-top:4px;border:1px solid var(--line);border-radius:8px;font-size:16px"><option value="4">4 (aman di semua HP)</option><option value="9">9 (laptop)</option></select></label>
-  <button class="ghost" id="all" style="align-self:flex-end">Unduh Semua CSV</button></div><div id="list"></div>`;
-  $('out').innerHTML=h;$('size').value=size;
-  $('size').onchange=e=>{size=+e.target.value;list()};
+  <div class="row"><button class="ghost" id="all">Unduh Semua CSV</button></div><div id="list"></div>`;
+  $('out').innerHTML=h;
   $('all').onclick=()=>download(`RPS SEMUA ${day} ${cy}.csv`,csvOf(results));
   list();
 }
